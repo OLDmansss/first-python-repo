@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [ main, "codex/**" ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: smart_ticket
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d smart_ticket"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/smart_ticket
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-secret-key-123456
+      JWT_EXPIRE: 1440
+      SCHEDULER_ENABLED: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint (compile)
+        run: python -m compileall app tests
+
+      - name: Run tests
+        run: python -m pytest -q
